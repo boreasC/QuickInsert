@@ -57,12 +57,11 @@ function stepDelay(delta: number) {
 </script>
 
 <template>
-  <footer class="bottom-dock glass-island" aria-label="全局设置与配置工具">
-    <!-- 第一行：热键、插入方式、恢复延迟 + 导入/导出/配置目录 -->
+  <footer class="bottom-dock glass-island" aria-label="设置">
     <div class="dock-row dock-row--params">
       <div class="dock-controls">
         <label class="dock-field">
-          <span class="dock-field__label">总开关热键</span>
+          <span class="dock-field__label">热键</span>
           <span class="glass-select-wrap">
             <select
               class="glass-select dock-select-hotkey"
@@ -80,7 +79,7 @@ function stepDelay(delta: number) {
         </label>
 
         <label class="dock-field">
-          <span class="dock-field__label">插入方式</span>
+          <span class="dock-field__label">方式</span>
           <span class="glass-select-wrap">
             <select
               class="glass-select dock-select-mode"
@@ -100,13 +99,8 @@ function stepDelay(delta: number) {
         <div
           class="dock-field"
           :class="{ 'dock-field--disabled': insertMode !== 'ClipboardPaste' }"
-          :title="
-            insertMode === 'ClipboardPaste'
-              ? '粘贴后延迟恢复原剪贴板内容的时间（30–2000 ms）'
-              : '仅在剪贴板保护粘贴模式下生效'
-          "
         >
-          <span class="dock-field__label">恢复延迟</span>
+          <span class="dock-field__label">延迟</span>
           <div class="delay-stepper">
             <button
               type="button"
@@ -114,7 +108,7 @@ function stepDelay(delta: number) {
               :disabled="
                 insertMode !== 'ClipboardPaste' || clipboardRestoreDelayMs <= MIN_RESTORE_DELAY_MS
               "
-              aria-label="减少 10 毫秒"
+              aria-label="减少 10ms"
               @click="stepDelay(-10)"
             >
               −
@@ -127,7 +121,7 @@ function stepDelay(delta: number) {
               :max="MAX_RESTORE_DELAY_MS"
               :step="10"
               :disabled="insertMode !== 'ClipboardPaste'"
-              aria-label="剪贴板恢复延迟毫秒"
+              aria-label="恢复延迟"
               @change="onDelayInput"
             />
             <span class="delay-stepper__unit">ms</span>
@@ -137,7 +131,7 @@ function stepDelay(delta: number) {
               :disabled="
                 insertMode !== 'ClipboardPaste' || clipboardRestoreDelayMs >= MAX_RESTORE_DELAY_MS
               "
-              aria-label="增加 10 毫秒"
+              aria-label="增加 10ms"
               @click="stepDelay(10)"
             >
               +
@@ -146,7 +140,7 @@ function stepDelay(delta: number) {
         </div>
       </div>
 
-      <div class="dock-actions" role="group" aria-label="配置文件操作">
+      <div class="dock-actions" role="group" aria-label="配置">
         <button type="button" class="glass-btn" @click="emit('importConfig')">
           <Icon name="import" :size="14" />
           <span>导入</span>
@@ -162,7 +156,6 @@ function stepDelay(delta: number) {
       </div>
     </div>
 
-    <!-- 第二行：4 个精致药丸开关 -->
     <div class="dock-row dock-row--toggles">
       <button
         type="button"
@@ -174,7 +167,7 @@ function stepDelay(delta: number) {
         <span class="check-pill__box" aria-hidden="true">
           <Icon v-if="mapNumPadDigits" name="check" :size="12" />
         </span>
-        <span>小键盘 0–9 同步映射</span>
+        <span>同步小键盘</span>
       </button>
 
       <button
@@ -187,7 +180,7 @@ function stepDelay(delta: number) {
         <span class="check-pill__box" aria-hidden="true">
           <Icon v-if="showFloatingIndicator" name="check" :size="12" />
         </span>
-        <span>显示右下角迷你浮标</span>
+        <span>迷你浮标</span>
       </button>
 
       <button
@@ -200,7 +193,7 @@ function stepDelay(delta: number) {
         <span class="check-pill__box" aria-hidden="true">
           <Icon v-if="minimizeToTrayOnClose" name="check" :size="12" />
         </span>
-        <span>关闭窗口最小化到托盘</span>
+        <span>最小化托盘</span>
       </button>
 
       <button
@@ -213,7 +206,7 @@ function stepDelay(delta: number) {
         <span class="check-pill__box" aria-hidden="true">
           <Icon v-if="launchAtStartup" name="check" :size="12" />
         </span>
-        <span>开机自动启动</span>
+        <span>开机自启</span>
       </button>
     </div>
   </footer>
@@ -223,8 +216,8 @@ function stepDelay(delta: number) {
 .bottom-dock {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 11px 16px;
+  gap: 9px;
+  padding: 10px 15px;
   flex-shrink: 0;
 }
 
@@ -246,13 +239,13 @@ function stepDelay(delta: number) {
 .dock-field {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .dock-field--disabled {
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
 .dock-field__label {
@@ -262,14 +255,13 @@ function stepDelay(delta: number) {
 }
 
 .dock-select-hotkey {
-  min-width: 118px;
+  min-width: 96px;
 }
 
 .dock-select-mode {
-  min-width: 196px;
+  min-width: 128px;
 }
 
-/* 延迟微调器 */
 .delay-stepper {
   display: inline-flex;
   align-items: center;
@@ -309,7 +301,7 @@ function stepDelay(delta: number) {
 }
 
 .delay-stepper__input {
-  width: 50px;
+  width: 48px;
   border: none;
   background: transparent;
   text-align: center;
@@ -340,7 +332,6 @@ function stepDelay(delta: number) {
   flex-shrink: 0;
 }
 
-/* 第二行开关复选药丸 */
 .dock-row--toggles {
   justify-content: flex-start;
   gap: 8px;
@@ -351,9 +342,9 @@ function stepDelay(delta: number) {
 .check-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 12px 0 9px;
+  gap: 7px;
+  height: 31px;
+  padding: 0 12px 0 8px;
   border-radius: var(--radius-pill);
   background: var(--glass-subtle);
   border: 1px solid var(--glass-border-subtle);
@@ -387,9 +378,9 @@ function stepDelay(delta: number) {
 }
 
 .check-pill__box {
-  width: 17px;
-  height: 17px;
-  border-radius: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5.5px;
   border: 1.5px solid var(--glass-border-control);
   background: var(--glass-well);
   display: inline-flex;

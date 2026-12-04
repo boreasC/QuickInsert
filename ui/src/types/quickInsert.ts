@@ -73,24 +73,21 @@ export const MAX_RESTORE_DELAY_MS = 2000
 export const INSERT_MODE_OPTIONS: ReadonlyArray<{
   value: InsertModeName
   label: string
-  hint: string
 }> = [
   {
     value: 'ClipboardPaste',
-    label: '剪贴板保护粘贴（推荐）',
-    hint: '备份原剪贴板 → 写入文本 → Ctrl+V → 延迟自动恢复，兼容性最佳',
+    label: '剪贴板粘贴',
   },
   {
     value: 'UnicodeTyping',
-    label: 'Unicode 直接键入',
-    hint: '通过 SendInput 直接输入字符，不触碰系统剪贴板',
+    label: '直接键入',
   },
 ]
 
 export const TOGGLE_HOTKEY_OPTIONS: ReadonlyArray<ToggleHotkeyOption> = [
   { name: 'F6', displayText: 'F6', vkCode: 0x75 },
   { name: 'F7', displayText: 'F7', vkCode: 0x76 },
-  { name: 'F8', displayText: 'F8（默认）', vkCode: 0x77 },
+  { name: 'F8', displayText: 'F8', vkCode: 0x77 },
   { name: 'F9', displayText: 'F9', vkCode: 0x78 },
   { name: 'F10', displayText: 'F10', vkCode: 0x79 },
   { name: 'F11', displayText: 'F11', vkCode: 0x7a },

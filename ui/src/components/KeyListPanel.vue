@@ -30,6 +30,13 @@ interface KeyRowItem {
   previewText: string
 }
 
+const SEGMENTS: ReadonlyArray<{ id: KeyFilterMode; label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'configured', label: '已配' },
+  { id: 'digits', label: '数字' },
+  { id: 'letters', label: '字母' },
+]
+
 const mappingByKey = computed(() => {
   const map = new Map<string, KeyMapping>()
   for (const item of props.preset.mappings) {
@@ -38,19 +45,8 @@ const mappingByKey = computed(() => {
   return map
 })
 
-const configuredCount = computed(
-  () => props.preset.mappings.filter((item) => item.content.length > 0).length,
-)
-
-const segments = computed<Array<{ id: KeyFilterMode; label: string }>>(() => [
-  { id: 'all', label: `全部 36` },
-  { id: 'configured', label: `已配 ${configuredCount.value}` },
-  { id: 'digits', label: '数字' },
-  { id: 'letters', label: '字母' },
-])
-
 const activeSegmentIndex = computed(() => {
-  const idx = segments.value.findIndex((s) => s.id === props.filterMode)
+  const idx = SEGMENTS.findIndex((s) => s.id === props.filterMode)
   return idx >= 0 ? idx : 0
 })
 
@@ -74,9 +70,7 @@ const filteredRows = computed<KeyRowItem[]>(() => {
       if (!keyHit && !labelHit && !contentHit) continue
     }
 
-    const previewText = hasContent
-      ? mapping!.content.replace(/\r\n|\r|\n/g, ' ↵ ')
-      : '尚未配置映射文本'
+    const previewText = hasContent ? mapping!.content.replace(/\r\n|\r|\n/g, ' ↵ ') : ''
 
     rows.push({
       def,
@@ -100,25 +94,25 @@ function clearSearch() {
 </script>
 
 <template>
-  <aside class="key-panel glass-island" aria-label="按键映射列表">
-    <!-- 顶部 Apple 风格液态分段筛选器 -->
+  <aside class="key-panel glass-island" aria-label="按键列表">
+    <!-- Apple 风格液态分段筛选器 -->
     <div class="key-panel__header">
-      <div class="segmented" role="tablist" aria-label="按键类型筛选">
+      <div class="segmented" role="tablist" aria-label="按键筛选">
         <span
           class="segmented__thumb"
           aria-hidden="true"
           :style="{
-            width: `calc((100% - 6px) / ${segments.length})`,
+            width: `calc((100% - 6px) / ${SEGMENTS.length})`,
             transform: `translateX(${activeSegmentIndex * 100}%)`,
           }"
         />
         <button
-          v-for="seg in segments"
+          v-for="seg in SEGMENTS"
           :key="seg.id"
           type="button"
           role="tab"
           :aria-selected="filterMode === seg.id"
-          class="segmented__btn tabular-nums"
+          class="segmented__btn"
           :class="{ 'segmented__btn--active': filterMode === seg.id }"
           @click="emit('update:filterMode', seg.id)"
         >
@@ -126,7 +120,6 @@ function clearSearch() {
         </button>
       </div>
 
-      <!-- 玻璃搜索框（带一键清空图标，永不切字） -->
       <div class="search-box">
         <span class="search-box__icon" aria-hidden="true">
           <Icon name="search" :size="15" />
@@ -135,8 +128,8 @@ function clearSearch() {
           type="text"
           class="search-box__input"
           :value="searchQuery"
-          placeholder="搜索键位、备注或映射内容…"
-          aria-label="搜索键位、备注或映射内容"
+          placeholder="搜索键位或内容"
+          aria-label="搜索键位或内容"
           @input="onSearchInput"
         />
         <button
@@ -152,8 +145,8 @@ function clearSearch() {
       </div>
     </div>
 
-    <!-- 36 键独立滚动区 -->
-    <div class="key-panel__list" role="listbox" aria-label="可映射按键">
+    <!-- 36 键极简滚动列表 -->
+    <div class="key-panel__list" role="listbox" aria-label="按键">
       <button
         v-for="row in filteredRows"
         :key="row.def.keyId"
@@ -163,7 +156,7 @@ function clearSearch() {
         class="key-row"
         :class="{
           'key-row--selected': selectedKeyId === row.def.keyId,
-          'key-row--configured': row.hasContent,
+          'key-row--empty': !row.hasContent && !row.mapping?.label,
         }"
         @click="emit('update:selectedKeyId', row.def.keyId)"
       >
@@ -178,31 +171,30 @@ function clearSearch() {
         </span>
 
         <span class="key-row__body">
-          <span class="key-row__top">
+          <template v-if="row.hasContent || row.mapping?.label">
             <span class="key-row__label">
               {{ row.mapping?.label || `按键 ${row.def.displayName}` }}
             </span>
-            <span v-if="row.def.isDigit" class="key-row__kind">数字</span>
-          </span>
-          <span class="key-row__preview" :class="{ 'key-row__preview--empty': !row.hasContent }">
-            {{ row.previewText }}
-          </span>
+            <span v-if="row.previewText" class="key-row__preview">
+              {{ row.previewText }}
+            </span>
+          </template>
+          <span v-else class="key-row__unconfigured">未配置</span>
         </span>
 
-        <span class="key-row__state" :title="row.isActive ? '已启用' : row.hasContent ? '已暂停' : '未配置'">
+        <span v-if="row.hasContent" class="key-row__state">
           <span
             class="state-dot"
             :class="{
               'state-dot--on': row.isActive,
-              'state-dot--paused': row.hasContent && !row.isActive,
+              'state-dot--paused': !row.isActive,
             }"
           />
         </span>
       </button>
 
       <div v-if="filteredRows.length === 0" class="key-panel__empty">
-        <p class="key-panel__empty-title">未找到匹配的按键</p>
-        <p class="key-panel__empty-desc">试试切换上方的筛选分类，或清空搜索关键词。</p>
+        <p class="key-panel__empty-title">无匹配按键</p>
         <button
           v-if="searchQuery || filterMode !== 'all'"
           type="button"
@@ -212,7 +204,7 @@ function clearSearch() {
             emit('update:filterMode', 'all')
           "
         >
-          显示全部 36 键
+          显示全部
         </button>
       </div>
     </div>
@@ -232,12 +224,11 @@ function clearSearch() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 14px 12px;
+  padding: 13px 13px 11px;
   border-bottom: 1px solid var(--glass-border-subtle);
   flex-shrink: 0;
 }
 
-/* Apple 液态分段控件 */
 .segmented {
   position: relative;
   display: grid;
@@ -278,12 +269,11 @@ function clearSearch() {
   font-weight: 650;
 }
 
-/* 玻璃搜索框 */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 35px;
   border-radius: 12px;
   background: var(--glass-well);
   border: 1px solid var(--glass-border-subtle);
@@ -343,7 +333,6 @@ function clearSearch() {
   transform: scale(0.92);
 }
 
-/* 键位列表区 */
 .key-panel__list {
   flex: 1;
   min-height: 0;
@@ -351,7 +340,7 @@ function clearSearch() {
   padding: 8px 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .key-row {
@@ -360,8 +349,9 @@ function clearSearch() {
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 14px;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: 13px;
   border: 1px solid transparent;
   text-align: left;
   transition:
@@ -385,27 +375,29 @@ function clearSearch() {
   box-shadow: var(--glass-shadow-sm), var(--glass-highlight-top);
 }
 
-/* 立体迷你玻璃键帽 */
+.key-row--empty .keycap-mini:not(.keycap-mini--selected) {
+  opacity: 0.72;
+}
+
 .keycap-mini {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: -0.01em;
   color: var(--text-primary);
   background: var(--keycap-bg);
   border: 1px solid var(--keycap-border);
   box-shadow: var(--keycap-shadow);
-  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease, opacity 160ms ease;
 }
 
 .keycap-mini--active {
-  border-color: rgba(16, 185, 129, 0.38);
+  border-color: rgba(16, 185, 129, 0.42);
 }
 
 .keycap-mini--selected {
@@ -420,14 +412,7 @@ function clearSearch() {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.key-row__top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 1px;
 }
 
 .key-row__label {
@@ -439,17 +424,6 @@ function clearSearch() {
   white-space: nowrap;
 }
 
-.key-row__kind {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--glass-subtle);
-  border: 1px solid var(--glass-border-subtle);
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
 .key-row__preview {
   font-size: 12px;
   color: var(--text-secondary);
@@ -458,25 +432,24 @@ function clearSearch() {
   white-space: nowrap;
 }
 
-.key-row__preview--empty {
+.key-row__unconfigured {
+  font-size: 12.5px;
   color: var(--text-tertiary);
-  opacity: 0.8;
+  opacity: 0.55;
 }
 
 .key-row__state {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  width: 14px;
   flex-shrink: 0;
 }
 
 .state-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: transparent;
-  transition: background 180ms ease, box-shadow 180ms ease;
 }
 
 .state-dot--on {
@@ -495,19 +468,12 @@ function clearSearch() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .key-panel__empty-title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.key-panel__empty-desc {
-  margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--text-tertiary);
 }
 </style>

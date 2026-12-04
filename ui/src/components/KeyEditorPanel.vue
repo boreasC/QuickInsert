@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { type KeyDefinition, getKeySubtitle } from '../types/quickInsert'
+import type { KeyDefinition } from '../types/quickInsert'
 import Icon from './Icon.vue'
 
 const props = defineProps<{
@@ -8,8 +8,6 @@ const props = defineProps<{
   label: string
   content: string
   enabled: boolean
-  mapNumPadDigits: boolean
-  lastSavedAt: string
 }>()
 
 const emit = defineEmits<{
@@ -20,8 +18,6 @@ const emit = defineEmits<{
   editorFocusChange: [focused: boolean]
 }>()
 
-const subtitle = computed(() => getKeySubtitle(props.keyDef, props.mapNumPadDigits))
-
 const charCount = computed(() => Array.from(props.content).length)
 
 const lineCount = computed(() => {
@@ -30,16 +26,6 @@ const lineCount = computed(() => {
 })
 
 const hasAnything = computed(() => props.label.length > 0 || props.content.length > 0)
-
-const stateBadgeText = computed(() => {
-  if (!props.content) return '未配置内容'
-  return props.enabled ? '触发已启用' : '此键已暂停'
-})
-
-const stateBadgeKind = computed<'active' | 'paused' | 'empty'>(() => {
-  if (!props.content) return 'empty'
-  return props.enabled ? 'active' : 'paused'
-})
 
 function onLabelInput(e: Event) {
   emit('update:label', (e.target as HTMLInputElement).value)
@@ -55,8 +41,8 @@ function onToggleEnabled() {
 </script>
 
 <template>
-  <section class="editor-panel glass-island" aria-label="按键映射编辑区">
-    <!-- 头部：大号光学立体玻璃键帽 + 完整标题副标题 + iOS 弹性开关 -->
+  <section class="editor-panel glass-island" aria-label="按键编辑">
+    <!-- 头部：大号键帽 + 按键名 + 极简启用开关 -->
     <div class="editor-header">
       <div class="editor-header__identity">
         <div
@@ -67,17 +53,7 @@ function onToggleEnabled() {
           <span class="keycap-hero__glyph">{{ keyDef.displayName }}</span>
           <span class="keycap-hero__shine" />
         </div>
-
-        <div class="editor-header__titles">
-          <div class="editor-header__title-row">
-            <h1 class="editor-title">按键 {{ keyDef.displayName }}</h1>
-            <span class="editor-badge" :class="`editor-badge--${stateBadgeKind}`">
-              <span class="editor-badge__dot" />
-              <span>{{ stateBadgeText }}</span>
-            </span>
-          </div>
-          <p class="editor-subtitle">{{ subtitle }}</p>
-        </div>
+        <h1 class="editor-title">按键 {{ keyDef.displayName }}</h1>
       </div>
 
       <button
@@ -86,27 +62,24 @@ function onToggleEnabled() {
         :aria-pressed="enabled"
         @click="onToggleEnabled"
       >
-        <span class="enable-toggle__text">启用此键位映射</span>
+        <span class="enable-toggle__text">启用</span>
         <span class="ios-switch" :class="{ 'ios-switch--on': enabled }" aria-hidden="true">
           <span class="ios-switch__thumb" />
         </span>
       </button>
     </div>
 
-    <!-- 表单主体：标签与输入框垂直充裕排布，彻底消除重叠压扁 -->
+    <!-- 表单主体 -->
     <div class="editor-form">
       <div class="field-group">
-        <label class="field-label" for="qi-key-label-input">
-          <span class="field-label__title">备注名称</span>
-          <span class="field-label__hint">选填，便于在左侧列表中快速识别</span>
-        </label>
+        <label class="field-label" for="qi-key-label-input">备注</label>
         <input
           id="qi-key-label-input"
           type="text"
           class="glass-input"
           :value="label"
           maxlength="80"
-          placeholder="例如：客服问候、会议纪要模板、常用邮箱签名…"
+          placeholder="备注名称（选填）"
           @input="onLabelInput"
           @focus="emit('editorFocusChange', true)"
           @blur="emit('editorFocusChange', false)"
@@ -114,16 +87,13 @@ function onToggleEnabled() {
       </div>
 
       <div class="field-group field-group--grow">
-        <label class="field-label" for="qi-key-content-textarea">
-          <span class="field-label__title">映射文本内容</span>
-          <span class="field-label__hint">支持中文、多行换行、花样符号与 Emoji，输入即自动保存</span>
-        </label>
+        <label class="field-label" for="qi-key-content-textarea">映射内容</label>
         <textarea
           id="qi-key-content-textarea"
           class="glass-textarea"
           :value="content"
           spellcheck="false"
-          placeholder="在此输入按下该单键时要快速插入的文本内容…&#10;支持多行文本、特殊符号（✦★）与 Emoji（✅🚀）"
+          placeholder="输入映射文本..."
           @input="onContentInput"
           @focus="emit('editorFocusChange', true)"
           @blur="emit('editorFocusChange', false)"
@@ -131,12 +101,11 @@ function onToggleEnabled() {
       </div>
     </div>
 
-    <!-- 底部状态统计与清空操作 -->
+    <!-- 底部紧凑统计 + 清空 -->
     <footer class="editor-footer">
       <div class="editor-stats tabular-nums">
-        <span class="stat-chip">{{ charCount }} 字符</span>
+        <span class="stat-chip">{{ charCount }} 字</span>
         <span class="stat-chip">{{ lineCount }} 行</span>
-        <span v-if="lastSavedAt" class="stat-saved">自动保存于 {{ lastSavedAt }}</span>
       </div>
 
       <button
@@ -146,7 +115,7 @@ function onToggleEnabled() {
         @click="emit('clearCurrent')"
       >
         <Icon name="eraser" :size="14" />
-        <span>清空当前键位</span>
+        <span>清空</span>
       </button>
     </footer>
   </section>
@@ -171,7 +140,6 @@ function onToggleEnabled() {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--glass-border-subtle);
   flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 .editor-header__identity {
@@ -179,15 +147,13 @@ function onToggleEnabled() {
   align-items: center;
   gap: 14px;
   min-width: 0;
-  flex: 1;
 }
 
-/* 大号光学玻璃键帽 */
 .keycap-hero {
   position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -211,7 +177,7 @@ function onToggleEnabled() {
 .keycap-hero__glyph {
   position: relative;
   z-index: 1;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -228,20 +194,6 @@ function onToggleEnabled() {
   pointer-events: none;
 }
 
-.editor-header__titles {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.editor-header__title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .editor-title {
   margin: 0;
   font-size: 20px;
@@ -251,68 +203,13 @@ function onToggleEnabled() {
   color: var(--text-primary);
 }
 
-.editor-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.editor-badge__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.editor-badge--active {
-  background: var(--emerald-soft);
-  color: var(--emerald-text);
-}
-
-.editor-badge--active .editor-badge__dot {
-  background: var(--emerald-dot);
-}
-
-.editor-badge--paused {
-  background: var(--amber-soft);
-  color: var(--amber-text);
-}
-
-.editor-badge--paused .editor-badge__dot {
-  background: var(--amber-dot);
-}
-
-.editor-badge--empty {
-  background: var(--glass-subtle);
-  border: 1px solid var(--glass-border-subtle);
-  color: var(--text-tertiary);
-}
-
-.editor-badge--empty .editor-badge__dot {
-  background: var(--text-tertiary);
-  opacity: 0.5;
-}
-
-.editor-subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-/* 启用开关胶囊 */
 .enable-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 8px 0 13px;
-  border-radius: 14px;
+  gap: 9px;
+  height: 38px;
+  padding: 0 7px 0 13px;
+  border-radius: var(--radius-pill);
   background: var(--glass-control);
   border: 1px solid var(--glass-border-control);
   box-shadow: var(--glass-shadow-sm), var(--glass-highlight-top);
@@ -332,7 +229,6 @@ function onToggleEnabled() {
   color: var(--text-primary);
 }
 
-/* 表单区 */
 .editor-form {
   flex: 1;
   min-height: 0;
@@ -355,27 +251,14 @@ function onToggleEnabled() {
 }
 
 .field-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.field-label__title {
-  font-size: 13.5px;
-  font-weight: 650;
-  color: var(--text-primary);
-}
-
-.field-label__hint {
-  font-size: 12px;
-  color: var(--text-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .glass-input {
   width: 100%;
-  height: 42px;
+  height: 40px;
   padding: 0 14px;
   border-radius: 13px;
   background: var(--glass-well);
@@ -400,7 +283,7 @@ function onToggleEnabled() {
 
 .glass-textarea {
   flex: 1;
-  min-height: 130px;
+  min-height: 140px;
   width: 100%;
   padding: 13px 15px;
   border-radius: 15px;
@@ -414,7 +297,6 @@ function onToggleEnabled() {
   transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
-/* 底栏 */
 .editor-footer {
   display: flex;
   align-items: center;
@@ -423,31 +305,24 @@ function onToggleEnabled() {
   padding-top: 10px;
   border-top: 1px solid var(--glass-border-subtle);
   flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 .editor-stats {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .stat-chip {
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 10px;
+  height: 25px;
+  padding: 0 9px;
   border-radius: var(--radius-pill);
   background: var(--glass-subtle);
   border: 1px solid var(--glass-border-subtle);
   font-size: 12px;
   font-weight: 550;
   color: var(--text-secondary);
-}
-
-.stat-saved {
-  font-size: 12px;
-  color: var(--text-tertiary);
 }
 </style>

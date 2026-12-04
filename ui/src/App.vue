@@ -15,8 +15,6 @@ import {
   type KeyFilterMode,
   type PresetGroup,
   type ToggleHotkeyName,
-  countActive,
-  countConfigured,
   createDefaultConfig,
   findMapping,
   generateId,
@@ -35,8 +33,6 @@ const selectedKeyId = ref<string>('1')
 const filterMode = ref<KeyFilterMode>('all')
 const searchQuery = ref('')
 const theme = ref<GlassThemeMode>('light')
-const lastSavedAt = ref('')
-const saveStatusText = ref('已自动保存')
 
 // 模态弹窗
 const modalOpen = ref(false)
@@ -64,20 +60,6 @@ const currentMapping = computed(() => findMapping(activePreset.value, selectedKe
 const currentLabel = computed(() => currentMapping.value?.label ?? '')
 const currentContent = computed(() => currentMapping.value?.content ?? '')
 const currentEnabled = computed(() => currentMapping.value?.enabled ?? true)
-
-const configuredCount = computed(() => countConfigured(activePreset.value))
-const activeCount = computed(() => countActive(activePreset.value))
-
-const runtimeLabel = computed(() =>
-  runtime.value === 'webview2' ? '桌面原生引擎' : '热开发预览',
-)
-
-function formatClock(date: Date): string {
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  const ss = String(date.getSeconds()).padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-}
 
 function showToast(text: string, tone: 'info' | 'success' | 'danger' = 'info') {
   toastText.value = text
@@ -115,16 +97,12 @@ async function persistNow() {
   }
   try {
     await nativeBridge.saveConfig(config.value)
-    lastSavedAt.value = formatClock(new Date())
-    saveStatusText.value = '已自动保存'
   } catch (err) {
-    saveStatusText.value = '保存失败'
-    showToast(err instanceof Error ? err.message : '保存配置失败', 'danger')
+    showToast(err instanceof Error ? err.message : '保存失败', 'danger')
   }
 }
 
 function scheduleSave(immediate = false) {
-  saveStatusText.value = '保存中…'
   if (saveTimer !== null) {
     window.clearTimeout(saveTimer)
     saveTimer = null
@@ -186,7 +164,7 @@ function clearCurrentKey() {
     }),
     true,
   )
-  showToast(`已清空按键 ${keyId} 的映射内容`, 'info')
+  showToast(`已清空按键 ${keyId}`, 'info')
 }
 
 async function toggleFastInsert() {
@@ -194,14 +172,8 @@ async function toggleFastInsert() {
   try {
     const confirmed = await nativeBridge.setFastInsertEnabled(next)
     fastInsertEnabled.value = confirmed
-    showToast(
-      confirmed
-        ? `单键快录已开启（按 ${config.value.toggleHotkey} 可随时关闭）`
-        : '单键快录已关闭',
-      confirmed ? 'success' : 'info',
-    )
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '切换总开关失败', 'danger')
+    showToast(err instanceof Error ? err.message : '切换失败', 'danger')
   }
 }
 
@@ -239,11 +211,11 @@ function handleCreatePreset() {
   openModal(
     {
       mode: 'input',
-      title: '新建预设分组',
-      description: '为不同工作场景（如客服回复、会议纪要、游戏指令）创建独立的一组 36 键映射。',
-      confirmLabel: '创建预设',
+      title: '新建预设',
+      description: '输入新预设名称。',
+      confirmLabel: '创建',
       initialValue: `预设 ${config.value.presets.length + 1}`,
-      placeholder: '输入预设分组名称…',
+      placeholder: '预设名称',
     },
     (name) => {
       const created: PresetGroup = {
@@ -257,7 +229,7 @@ function handleCreatePreset() {
         activePresetId: created.id,
       }
       scheduleSave(true)
-      showToast(`已创建预设「${created.name}」`, 'success')
+      showToast(`已创建「${created.name}」`, 'success')
     },
   )
 }
@@ -267,11 +239,11 @@ function handleRenamePreset() {
   openModal(
     {
       mode: 'input',
-      title: '重命名预设分组',
-      description: `修改「${target.name}」的显示名称，不会影响已配置的按键内容。`,
-      confirmLabel: '保存名称',
+      title: '重命名预设',
+      description: `修改「${target.name}」的名称。`,
+      confirmLabel: '保存',
       initialValue: target.name,
-      placeholder: '输入新的预设名称…',
+      placeholder: '新名称',
     },
     (name) => {
       updateActivePreset((preset) => ({ ...preset, name }), true)
@@ -285,11 +257,11 @@ function handleDuplicatePreset() {
   openModal(
     {
       mode: 'input',
-      title: '复制当前预设',
-      description: `将基于「${source.name}」的 ${source.mappings.length} 条按键映射创建一份独立副本。`,
-      confirmLabel: '创建副本',
+      title: '复制预设',
+      description: `基于「${source.name}」创建副本。`,
+      confirmLabel: '复制',
       initialValue: `${source.name} 副本`,
-      placeholder: '输入副本名称…',
+      placeholder: '副本名称',
     },
     (name) => {
       const cloned: PresetGroup = {
@@ -303,7 +275,7 @@ function handleDuplicatePreset() {
         activePresetId: cloned.id,
       }
       scheduleSave(true)
-      showToast(`已复制预设「${cloned.name}」`, 'success')
+      showToast(`已复制「${cloned.name}」`, 'success')
     },
   )
 }
@@ -314,9 +286,9 @@ function handleDeletePreset() {
   openModal(
     {
       mode: 'confirm',
-      title: '删除预设分组',
-      description: `确认永久删除预设「${target.name}」及其全部 ${countConfigured(target)} 个按键映射吗？此操作无法撤销。`,
-      confirmLabel: '确认删除',
+      title: '删除预设',
+      description: `确定删除「${target.name}」？此操作不可撤销。`,
+      confirmLabel: '删除',
       danger: true,
     },
     () => {
@@ -327,7 +299,7 @@ function handleDeletePreset() {
         activePresetId: remaining[0].id,
       }
       scheduleSave(true)
-      showToast(`已删除预设「${target.name}」`, 'info')
+      showToast(`已删除「${target.name}」`, 'info')
     },
   )
 }
@@ -337,11 +309,9 @@ async function handleLoadDemo() {
     const res = await nativeBridge.loadDemoPreset(config.value)
     config.value = res.config
     selectedKeyId.value = '1'
-    lastSavedAt.value = formatClock(new Date())
-    saveStatusText.value = '已自动保存'
-    showToast(`已载入「${res.demoPreset.name}」（含 6 组多行中文与 Emoji 样例）`, 'success')
+    showToast(`已载入「${res.demoPreset.name}」`, 'success')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '载入演示预设失败', 'danger')
+    showToast(err instanceof Error ? err.message : '载入失败', 'danger')
   }
 }
 
@@ -356,10 +326,8 @@ function updateConfigField<K extends keyof AppConfig>(key: K, value: AppConfig[K
 async function handleLaunchAtStartupChange(enabled: boolean) {
   try {
     config.value = await nativeBridge.setLaunchAtStartup(enabled, config.value)
-    lastSavedAt.value = formatClock(new Date())
-    showToast(enabled ? '已开启开机自动启动' : '已关闭开机自动启动', 'info')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '更新开机自启失败', 'danger')
+    showToast(err instanceof Error ? err.message : '设置开机自启失败', 'danger')
   }
 }
 
@@ -370,7 +338,7 @@ async function handleExportConfig() {
       showToast(res.message, 'success')
     }
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '导出配置失败', 'danger')
+    showToast(err instanceof Error ? err.message : '导出失败', 'danger')
   }
 }
 
@@ -380,11 +348,10 @@ async function handleImportConfig() {
       const imported = await nativeBridge.importConfigFromHost()
       if (imported) {
         config.value = imported
-        lastSavedAt.value = formatClock(new Date())
-        showToast(`已导入配置（共 ${imported.presets.length} 个预设分组）`, 'success')
+        showToast('已导入配置', 'success')
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '导入配置失败', 'danger')
+      showToast(err instanceof Error ? err.message : '导入失败', 'danger')
     }
     return
   }
@@ -402,10 +369,9 @@ async function handleImportFileSelected(e: Event) {
     const text = await file.text()
     const imported = await nativeBridge.importConfigJsonText(text, config.value.launchAtStartup)
     config.value = imported
-    lastSavedAt.value = formatClock(new Date())
-    showToast(`已导入「${file.name}」（共 ${imported.presets.length} 个预设）`, 'success')
+    showToast(`已导入「${file.name}」`, 'success')
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '导入配置文件失败', 'danger')
+    showToast(err instanceof Error ? err.message : '导入失败', 'danger')
   }
 }
 
@@ -457,10 +423,9 @@ onMounted(async () => {
     fastInsertEnabled.value = init.fastInsertEnabled
     isEditingPaused.value = init.isEditingPaused
     runtime.value = init.runtime
-    lastSavedAt.value = formatClock(new Date())
     await nativeBridge.notifyReady(theme.value)
   } catch (err) {
-    showToast(err instanceof Error ? err.message : '加载初始配置失败', 'danger')
+    showToast(err instanceof Error ? err.message : '加载配置失败', 'danger')
   }
 
   unsubscribeBridge = nativeBridge.subscribe((evt) => {
@@ -495,14 +460,10 @@ onBeforeUnmount(() => {
     <TopControlBar
       :fast-insert-enabled="fastInsertEnabled"
       :toggle-hotkey="config.toggleHotkey"
-      :active-count="activeCount"
-      :configured-count="configuredCount"
       :presets="config.presets"
       :active-preset-id="activePreset.id"
       :click-before-insert="config.clickBeforeInsert"
       :theme="theme"
-      :runtime-label="runtimeLabel"
-      :save-status-text="saveStatusText"
       @toggle-fast-insert="toggleFastInsert"
       @select-preset="selectPreset"
       @create-preset="handleCreatePreset"
@@ -533,8 +494,6 @@ onBeforeUnmount(() => {
         :label="currentLabel"
         :content="currentContent"
         :enabled="currentEnabled"
-        :map-num-pad-digits="config.mapNumPadDigits"
-        :last-saved-at="lastSavedAt"
         @update:label="upsertCurrentKeyMapping({ label: $event })"
         @update:content="upsertCurrentKeyMapping({ content: $event })"
         @update:enabled="upsertCurrentKeyMapping({ enabled: $event }, true)"

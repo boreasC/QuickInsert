@@ -17,9 +17,9 @@ namespace QuickInsert.UI
         private readonly Font _presetFont;
         private readonly Font _hotkeyFont;
 
-        private string _stateText = "快录已开启";
+        private string _stateText = "快录中";
         private string _presetText = "默认预设";
-        private string _hotkeyText = "F8 关闭";
+        private string _hotkeyText = "F8";
 
         private bool _isEditingPaused;
         private bool _isDarkTheme;
@@ -100,9 +100,9 @@ namespace QuickInsert.UI
             string safeHotkey = string.IsNullOrWhiteSpace(hotkeyLabel) ? "F8" : hotkeyLabel.Trim();
 
             _isEditingPaused = isEditingPaused;
-            _stateText = isEditingPaused ? "快录暂停(编辑中)" : "快录已开启";
+            _stateText = isEditingPaused ? "暂停中" : "快录中";
             _presetText = safePreset;
-            _hotkeyText = safeHotkey + " 关闭";
+            _hotkeyText = safeHotkey;
 
             int oldRight = Right;
             RecalculateBounds();
@@ -238,14 +238,14 @@ namespace QuickInsert.UI
             int rightPad = ScalePx(12);
 
             int targetWidth = leftPad + dotArea + stateSize.Width + gap + sepSize.Width + gap + presetSize.Width + gap + hotkeySize.Width + badgePadX + rightPad;
-            int minWidth = ScalePx(240);
+            int minWidth = ScalePx(180);
             if (targetWidth < minWidth)
             {
                 targetWidth = minWidth;
             }
 
             int maxTextH = Math.Max(stateSize.Height, Math.Max(presetSize.Height, hotkeySize.Height));
-            int targetHeight = Math.Max(ScalePx(38), maxTextH + ScalePx(18));
+            int targetHeight = Math.Max(ScalePx(34), maxTextH + ScalePx(15));
 
             if (Width != targetWidth || Height != targetHeight)
             {

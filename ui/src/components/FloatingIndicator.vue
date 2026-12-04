@@ -157,20 +157,20 @@ onBeforeUnmount(() => {
 
       <span class="floating-capsule__text">
         <strong class="floating-capsule__state">
-          {{ isEditingPaused ? '快录暂停(编辑中)' : '快录已开启' }}
+          {{ isEditingPaused ? '暂停中' : '快录中' }}
         </strong>
         <span class="floating-capsule__sep" aria-hidden="true">·</span>
         <span class="floating-capsule__preset">{{ displayPreset }}</span>
         <span class="floating-capsule__sep" aria-hidden="true">·</span>
-        <span class="floating-capsule__hotkey tabular-nums">{{ toggleHotkey }} 关闭</span>
+        <span class="floating-capsule__hotkey tabular-nums">{{ toggleHotkey }}</span>
       </span>
 
       <button
         type="button"
         data-no-drag="true"
         class="floating-capsule__close"
-        :title="`关闭单键快录（或按 ${toggleHotkey}）`"
-        aria-label="关闭单键快录"
+        title="关闭快录"
+        aria-label="关闭快录"
         @click="emit('requestTurnOff')"
       >
         <Icon name="power" :size="13" />
@@ -185,9 +185,9 @@ onBeforeUnmount(() => {
   z-index: 40;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 10px 0 10px;
+  gap: 7px;
+  height: 38px;
+  padding: 0 8px 0 10px;
   border-radius: var(--radius-pill);
   background: var(--float-bg);
   backdrop-filter: blur(26px) saturate(195%);
