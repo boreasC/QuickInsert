@@ -13,13 +13,20 @@ namespace QuickInsert.Core
     public sealed class KeyboardHookManager : IDisposable
     {
         private readonly HookDecisionEngine _engine;
+        private readonly PhysicalModifierTracker _modifierTracker = new PhysicalModifierTracker();
         private readonly uint _currentProcessId;
         private readonly NativeMethods.LowLevelKeyboardProc _hookProc;
+        private Func<bool> _isProgramInjectingProbe;
         private IntPtr _hookHandle = IntPtr.Zero;
         private bool _disposed;
 
         public event EventHandler ToggleRequested;
         public event Action<string, string> InsertRequested;
+
+        public void SetProgramInjectingProbe(Func<bool> probe)
+        {
+            _isProgramInjectingProbe = probe;
+        }
 
         public bool IsInstalled
         {
@@ -78,6 +85,7 @@ namespace QuickInsert.Core
                 NativeMethods.UnhookWindowsHookEx(_hookHandle);
                 _hookHandle = IntPtr.Zero;
             }
+            _modifierTracker.Reset();
             _engine.ResetPressedState();
         }
 
@@ -118,20 +126,13 @@ namespace QuickInsert.Core
                     (hookInfo.flags & NativeMethods.LLKHF_INJECTED) != 0 ||
                     (hookInfo.flags & NativeMethods.LLKHF_LOWER_IL_INJECTED) != 0;
 
-                bool isCtrlDown =
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_CONTROL) ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_LCONTROL) ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_RCONTROL);
+                // 严格基于非注入物理修饰键事件追踪真实 Ctrl/Alt/Win 状态，
+                // 彻底避免 SendCtrlV() 注入的 VK_CONTROL 将紧随其后的物理 A/C/V 误放行成 Ctrl+A 全选替换！
+                _modifierTracker.ObserveKeyEvent((int)hookInfo.vkCode, isKeyDown, isKeyUp, isInjected);
 
-                bool isAltDown =
-                    (hookInfo.flags & NativeMethods.LLKHF_ALTDOWN) != 0 ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_MENU) ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_LMENU) ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_RMENU);
-
-                bool isWinDown =
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_LWIN) ||
-                    NativeMethods.IsKeyPressed(NativeMethods.VK_RWIN);
+                Func<bool> probe = _isProgramInjectingProbe;
+                bool isProgramInjecting = probe != null && probe();
+                PhysicalModifierState modifiers = _modifierTracker.GetState(NativeMethods.IsKeyPressed, isProgramInjecting);
 
                 KeyboardEventInput input = new KeyboardEventInput
                 {
@@ -139,9 +140,9 @@ namespace QuickInsert.Core
                     IsKeyDown = isKeyDown,
                     IsKeyUp = isKeyUp,
                     IsInjected = isInjected,
-                    IsCtrlDown = isCtrlDown,
-                    IsAltDown = isAltDown,
-                    IsWinDown = isWinDown,
+                    IsCtrlDown = modifiers.IsCtrlDown,
+                    IsAltDown = modifiers.IsAltDown,
+                    IsWinDown = modifiers.IsWinDown,
                     IsSelfForeground = IsSelfWindowForeground()
                 };
 

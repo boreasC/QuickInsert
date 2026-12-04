@@ -7,6 +7,7 @@
     <AssemblyName>QuickInsert</AssemblyName>
     <LangVersion>7.3</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
@@ -25,6 +26,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\app-icon.png">
+      <LogicalName>QuickInsert.Resources.app-icon.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\..\ui\dist\index.html" Condition="Exists('..\..\ui\dist\index.html')">
       <LogicalName>QuickInsert.Resources.index.html</LogicalName>
     </EmbeddedResource>

@@ -22,5 +22,8 @@
     <Compile Include="..\..\src\QuickInsert\Core\ConfigManager.cs" Link="Shared\ConfigManager.cs" />
     <Compile Include="..\..\src\QuickInsert\Core\WebBridge.cs" Link="Shared\WebBridge.cs" />
     <Compile Include="..\..\src\QuickInsert\Core\EmbeddedRuntimeLoader.cs" Link="Shared\EmbeddedRuntimeLoader.cs" />
+    <Compile Include="..\..\src\QuickInsert\Core\PhysicalModifierTracker.cs" Link="Shared\PhysicalModifierTracker.cs" />
+    <Compile Include="..\..\src\QuickInsert\Core\ClickFocusGuard.cs" Link="Shared\ClickFocusGuard.cs" />
+    <Compile Include="..\..\src\QuickInsert\Core\InsertTransactionCoordinator.cs" Link="Shared\InsertTransactionCoordinator.cs" />
   </ItemGroup>
 </Project>

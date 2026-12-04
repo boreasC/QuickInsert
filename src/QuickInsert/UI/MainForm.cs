@@ -176,6 +176,7 @@ namespace QuickInsert.UI
             _textInserter.ErrorOccurred += OnTextInserterError;
 
             _hookManager = new KeyboardHookManager(_decisionEngine);
+            _hookManager.SetProgramInjectingProbe(() => _textInserter != null && _textInserter.IsInjectingInput);
             _hookManager.ToggleRequested += OnHookToggleRequested;
             _hookManager.InsertRequested += OnHookInsertRequested;
 
