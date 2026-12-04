@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.user
+*.suo
+*.cache
+
+# Local runtime config / test artifacts
+quickinsert.config.json
+*.log
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
