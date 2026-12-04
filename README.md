@@ -1,6 +1,8 @@
 # QuickInsert
 
-面向 **Windows 10 / Windows 11** 的绿色免安装单文件单键快速录入工具（C# / .NET Framework 4.8，零第三方运行时依赖，单文件约 `83 KB`）。
+面向 **Windows 10 / Windows 11** 的绿色免安装单文件单键快速录入工具 —— **iOS 27 液态玻璃（Liquid Glass）视觉界面 + C# (.NET Framework 4.8) WebView2 原生桌面宿主**。
+
+所有前端页面（`vite-plugin-singlefile`）与 WebView2 运行桥接组件（`Core` / `WinForms` / `x64 & x86 WebView2Loader.dll`）均内嵌打包于单一 `dist\QuickInsert.exe` 中，拷贝至任意目录双击即可独立运行，无需随身携带任何外置 `.dll`。
 
 用户可自由为 `1–9`、`0` 与 `A–Z` 全部 **36 个按键** 配置常用文本（支持中文、多行换行、花样字体/特殊符号与 Emoji）。通过全局总开关一键启停**单键快录模式**，开启后在任意聊天窗口、文档、浏览器或客服系统中直接按对应单键，即可瞬间将预设文本录入到当前输入位置。
 
@@ -8,39 +10,35 @@
 
 ## 核心特性
 
-### 1. 纯净单键快录模式 + 全局总开关
-- **三处一键启停**：全局总开关热键（默认 `F8`，可切换为 `F6`–`F12`、`ScrollLock`、`Pause`）、主界面大号总开关按钮、系统托盘右键菜单。
-- **按需精准拦截**：开启快录模式时仅拦截**当前激活预设中已配置且已启用**的键位，其余按键完全原样放行。
-- **小键盘同步映射**：支持勾选「小键盘 0–9 同步映射」（默认开启），主键盘与小键盘数字键共享同一套配置。
+### 1. iOS 27 液态玻璃界面与自适应高 DPI 排版
+- **清透浅色 / 深邃暗夜双液态玻璃主题**：一键切换，Windows 原生标题栏（`DWMWA_USE_IMMERSIVE_DARK_MODE`）与桌面迷你液态浮标同步响应明暗主题，零割裂感。
+- **现代 Flexbox / Grid 全弹性排版**：适配高分屏缩放与 `900×620` ~ `1600×1000+` 窗口尺寸，杜绝高 DPI 文字截断、按钮压扁与输入框重叠。
+- **三区域浮岛架构**：顶部流光总开关与预设栏、中间 36 键分段搜索导航 + 大号立体玻璃键帽编辑区、底部紧凑设置 Dock。
 
-### 2. 多重防误触与系统级安全机制
-- **修饰键保护**：按住 `Ctrl`、`Alt` 或 `Win` 任一修饰键时**绝不拦截**，确保 `Ctrl+C / V / A / Z`、`Alt+Tab`、`Win+D` 等快捷键始终正常。
-- **注入事件隔离**：自动忽略 `LLKHF_INJECTED` 注入按键事件，彻底杜绝自身模拟粘贴/键入引发死循环。
-- **编辑态自动暂停**：当 QuickInsert 主窗口处于前台焦点时，自动暂停单键拦截并在状态栏与浮标上明确提示，确保编辑映射文本时绝不误触。
-- **KeyUp 成对消费与 Repeat 防抖**：已拦截按键的 `WM_KEYUP` 成对吞掉，按住按键不放产生的键盘自动连发自动屏蔽，绝不误发多次内容。
-- **毫秒级低级钩子回调**：`WH_KEYBOARD_LL` 回调内不做剪贴板读写与阻塞等待，全部异步派发到独立 STA 线程执行，避免被 Windows 自动卸载钩子。
+### 2. 纯净单键快录模式 + 多重防误触保护
+- **三处一键启停**：全局总开关热键（默认 `F8`，支持 `F6`–`F12`、`ScrollLock`、`Pause`）、界面顶部流光大开关、系统托盘右键菜单。
+- **修饰键与注入保护**：按住 `Ctrl` / `Alt` / `Win` 时绝不拦截；自动忽略 `LLKHF_INJECTED` 注入按键；`KeyUp` 成对消费与长按 Repeat 防抖。
+- **编辑态自动暂停**：当焦点位于 QuickInsert 主窗口（包括 WebView2 编辑框）内打字时，`WH_KEYBOARD_LL` 钩子自动暂停拦截，绝不吞掉编辑输入，桌面迷你浮标同步显示「快录暂停(编辑中)」。
+- **双模式文本插入引擎**：
+  - **剪贴板保护粘贴（默认推荐）**：独立 STA 线程执行，备份原剪贴板 → 写入目标文本 → `SendInput` 粘贴 → 延迟（可调 `30–2000ms`）自动恢复原剪贴板。
+  - **Unicode 直接键入（备选）**：通过 `SendInput` + `KEYEVENTF_UNICODE` 逐字符键入，不触碰剪贴板。
+  - **触发前点击鼠标聚焦（可选）**：触发前先在鼠标指针当前位置模拟左键点击，确保焦点落入目标输入框。
 
-### 3. 双模式文本插入引擎 + 可选点击聚焦
-- **剪贴板保护粘贴（默认推荐）**：独立 STA 线程执行，先备份当前剪贴板内容（含重试防占用）→ 写入目标映射文本（规范化 `\r\n`）→ `SendInput` 发送 `Ctrl+V` → 延迟（可配置，默认 `150ms`）仅在剪贴板仍是本次写入文本时自动恢复原剪贴板内容。
-- **Unicode 直接键入（备选）**：使用 `SendInput` + `KEYEVENTF_UNICODE` 逐字符键入（支持 Emoji 代理对与换行转 `Enter`），可在不触碰剪贴板的场景切换使用。
-- **触发前点击鼠标位置聚焦（可选，默认关闭）**：开启后，按下映射键时会先在当前鼠标指针位置模拟一次左键点击并短暂等待约 `50ms` 获取焦点，再插入文本。
-
-### 4. 状态可视化与绿色便携体验
-- **无焦点置顶迷你浮标**：开启快录时在屏幕右下角任务栏上方展示无焦点置顶胶囊浮标（`WS_EX_NOACTIVATE` + `TopMost`），显示状态、预设名与关闭热键，支持自由拖拽并记忆坐标（设置中可隐藏）。
-- **系统托盘动态矢量图标**：无需外置 `.ico` 文件，开启呈翠绿色、关闭呈灰蓝色；右键菜单支持一键启停、快速切换预设、打开主界面与退出。
-- **单实例防多开**：重复双击 `QuickInsert.exe` 自动唤醒已有窗口。
-- **多预设分组 & 绿色便携**：支持新建、重命名、复制、删除预设分组，提供「载入演示预设」一键体验；首次运行默认预设保持空白干净；配置以 UTF-8 原子写入保存在程序同目录 `quickinsert.config.json`，支持 JSON 导入/导出、损坏自动备份兜底与一键开启/关闭开机自启（`HKCU\...\Run`）。
+### 3. 绿色单文件与原生桌面协同
+- **真正单一 `.exe`**：`dist\` 目录仅有 `QuickInsert.exe` 一个文件；首次启动自动按内容 SHA256 哈希解包原生 `WebView2Loader.dll` 与内嵌前端资源至 `%LOCALAPPDATA%\QuickInsert\`，并将 WebView2 缓存固定在 `%LOCALAPPDATA%\QuickInsert\WebView2Data`，绝不在 `.exe` 同目录生成 `QuickInsert.exe.WebView2` 垃圾文件夹（同目录仅保留 `quickinsert.config.json`）。
+- **iOS 27 液态玻璃桌面迷你浮标**：`WS_EX_NOACTIVATE` + `TopMost` 置顶无焦点悬浮胶囊，跟随浅/暗玻璃主题，支持自由拖拽并记忆坐标。
+- **系统托盘动态矢量图标 & 单实例防多开**：翠绿/灰蓝动态图标、托盘右键快速切预设、重复双击自动唤醒已有窗口。
 
 ---
 
-## 快速上手
+## 运行要求
 
-1. 直接运行编译后的单文件 `dist\QuickInsert.exe`（无需安装任何额外运行库，Windows 10 自带 .NET Framework 4.8）。
-2. 在左侧选择要配置的按键（例如 `1`、`2` 或 `A`），在右侧填写备注与映射文本，修改会自动实时保存并立即生效；也可点击顶部 **「载入演示预设」** 快速体验中文多行、花样符号与 Emoji 映射。
-3. 点击顶部 **「单键快录」总开关** 或按默认热键 **`F8`** 开启快录模式（托盘图标变为翠绿色，右下角出现迷你浮标）。
-4. 切换到任意目标输入框（如记事本、微信、浏览器），直接按已配置的单键即可瞬间录入；使用完毕后再次按 **`F8`** 即可关闭恢复正常打字。
+- **操作系统**：Windows 10 (1809+) 或 Windows 11
+- **运行库**：
+  - Windows 10/11 系统自带 **.NET Framework 4.8**
+  - **Microsoft Edge WebView2 Runtime**（Windows 11 与新版 Windows 10 已预装；若老旧系统缺失，启动时会自动弹出中文引导并可一键打开官方下载页）
 
-> 提示：若需要在管理员权限运行的窗口（如管理员命令行、部分游戏/运维工具）中触发快录，请右键以管理员身份运行 `QuickInsert.exe`（受 Windows UIPI 权限隔离限制）。
+> 提示：若需在管理员权限运行的窗口（如管理员命令行、部分游戏/运维工具）中触发快录，请右键以管理员身份运行 `QuickInsert.exe`（受 Windows UIPI 权限隔离限制）。
 
 ---
 
@@ -49,77 +47,82 @@
 ```text
 QuickInsert/
 ├── QuickInsert.sln
-├── build.ps1                                 # 一键构建绿色单文件 dist/QuickInsert.exe（支持 csc.exe 离线回退）
+├── build.ps1                                 # 一键编译前端单文件 + C# 宿主 -> dist/QuickInsert.exe
 ├── README.md
+├── ui/                                       # iOS 27 液态玻璃前端（Vite 6 + Vue 3 + TypeScript）
+│   ├── vite.config.ts                        # Dev HMR + Build vite-plugin-singlefile
+│   └── src/
+│       ├── types/quickInsert.ts              # 与 C# AppConfig / KeyCatalog 100% 对齐的类型与工具
+│       ├── bridge/nativeBridge.ts            # WebView2 postMessage + 浏览器 Mock 双模式通信桥
+│       ├── styles/liquidGlass.css            # 浅色/暗夜液态玻璃设计令牌与无障碍降级
+│       └── components/                       # 顶栏、36 键导航、编辑浮岛、底部 Dock、浮标预览与弹窗
 ├── src/
 │   └── QuickInsert/
-│       ├── QuickInsert.csproj                # SDK-style net48 WinExe（零第三方运行时依赖）
-│       ├── app.manifest                      # 高 DPI 感知 (PerMonitorV2) 配置
-│       ├── Program.cs                        # 入口、单实例防多开、--smoke-test 冒烟自检
-│       ├── Models/
-│       │   ├── KeyCatalog.cs                 # 36 个标准键位、小键盘映射与热键目录
-│       │   └── AppConfig.cs                  # 配置模型、多预设结构与规范化校验
+│       ├── QuickInsert.csproj                # net48 WinExe（内嵌 WebView2 DLLs 与 ui/dist/index.html）
+│       ├── Program.cs                        # 零提前 JIT 入口、单实例防多开、--dev-url、--smoke-test
+│       ├── Models/                           # KeyCatalog.cs、AppConfig.cs
 │       ├── Core/
-│       │   ├── NativeMethods.cs              # Win32 P/Invoke 声明
-│       │   ├── HookDecisionEngine.cs         # 纯逻辑按键拦截决策引擎（可独立单元测试）
-│       │   ├── KeyboardHookManager.cs        # WH_KEYBOARD_LL 全局低级键盘钩子封装
-│       │   ├── TextInserter.cs               # 异步 STA 插入引擎（剪贴板保护粘贴 / Unicode 键入 / 点击聚焦）
-│       │   ├── ConfigManager.cs              # 零依赖 JSON 序列化、UTF-8 原子写、损坏备份兜底
+│       │   ├── EmbeddedRuntimeLoader.cs      # 内嵌 WebView2 托管/原生组件与前端资源哈希解包加载器
+│       │   ├── WebBridge.cs                  # 双向 JSON 协议路由器（零第三方依赖）
+│       │   ├── HookDecisionEngine.cs         # 纯逻辑按键拦截决策引擎
+│       │   ├── KeyboardHookManager.cs        # WH_KEYBOARD_LL 全局低级键盘钩子
+│       │   ├── TextInserter.cs               # 异步 STA 文本插入引擎
+│       │   ├── ConfigManager.cs              # UTF-8 原子读写与损坏自动备份
 │       │   ├── StartupManager.cs             # HKCU 开机自启注册表管理
-│       │   └── IconFactory.cs                # GDI+ 运行时动态矢量图标生成
+│       │   └── IconFactory.cs                # 动态矢量托盘图标生成
 │       └── UI/
-│           ├── UiTheme.cs                    # 现代清爽视觉主题与双缓冲控件
-│           ├── FloatingStatusForm.cs         # 无焦点置顶迷你浮标
-│           ├── PresetNameDialog.cs           # 预设命名弹窗
-│           └── MainForm.cs                   # 主配置窗体与系统托盘控制
+│           ├── MainForm.cs                   # WebView2 全屏桌面宿主、DWM 标题栏同步与托盘协调
+│           └── FloatingStatusForm.cs         # iOS 27 液态玻璃无焦点置顶桌面浮标
 └── tests/
-    └── QuickInsert.Tests/
-        ├── QuickInsert.Tests.csproj          # xUnit 自动化单元测试项目
-        ├── KeyCatalogTests.cs
-        ├── HookDecisionEngineTests.cs
-        └── ConfigManagerTests.cs
+    └── QuickInsert.Tests/                    # xUnit 单元测试（决策引擎、配置读写、WebBridge、资源加载）
 ```
 
 ---
 
-## 构建与测试
+## 开发、构建与测试
 
 ### 1. 一键构建绿色单文件
-
-在仓库根目录执行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-构建脚本会优先通过 `dotnet build -c Release`（自动使用 `Microsoft.NETFramework.ReferenceAssemblies` 编译 `net48`），并将最终单文件输出至：
+默认流程会先在 `ui/` 执行 `npm run build` 生成单文件 `ui\dist\index.html`，再通过 `dotnet build -c Release` 将其与 WebView2 组件全部内嵌打包输出至唯一的 `dist\QuickInsert.exe`（自动校验 `dist\` 下无任何多余 DLL）。
 
-```text
-dist\QuickInsert.exe
-```
-
-若本机处于离线无 NuGet 缓存环境，或希望直接使用 Windows 10 自带的 `.NET Framework` 原生编译器构建，可自动或手动指定回退模式：
+如果仅修改了 C# 代码且已有最新前端产物，可跳过前端重编：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -UseCscFallback
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -SkipUiBuild
 ```
 
-脚本内置构建后核查，确保 `dist\` 目录下仅包含单个 `QuickInsert.exe`，无任何第三方 `.dll` 依赖。
+### 2. Vite 热开发实时调试（浏览器 & 桌面宿主双支持）
 
-### 2. 运行自动化单元测试
+在 `ui/` 启动 Vite 热开发服务器：
 
 ```powershell
-dotnet test tests\QuickInsert.Tests\QuickInsert.Tests.csproj
+cd ui
+npm run dev -- --host 127.0.0.1 --port 5179 --strictPort
 ```
 
-覆盖范围：
-- 核心触发决策引擎（总开关启停、Ctrl/Alt/Win 修饰键保护、注入事件放行、自身前台暂停、未配置/禁用键放行、KeyUp 成对消费、Repeat 防抖、小键盘同步开关、自定义总开关热键）；
-- 配置与 JSON 序列化（中文、多行、花样字体与 Emoji 无损往返、多预设管理、原子写无残留、损坏 JSON 自动备份兜底、导入导出与演示预设）。
+- **浏览器直连预览**：直接打开 `http://127.0.0.1:5179`，自动启用全功能本地 `localStorage` Mock 模式与页面内浮标预览；
+- **桌面原生宿主热联调**：启动 `QuickInsert.exe` 并传入 `--dev-url`，即可在真实 Windows 桌面窗体 + 真实 `WH_KEYBOARD_LL` 钩子环境中享受秒级 HMR 与 DevTools：
 
-### 3. 启动冒烟自检（无副作用）
+```powershell
+.\dist\QuickInsert.exe --dev-url http://127.0.0.1:5179
+```
+
+### 3. 自动化单元测试与真机冒烟自检
+
+运行 xUnit 单元测试：
+
+```powershell
+dotnet test QuickInsert.sln
+```
+
+运行无副作用端到端真机冒烟自检（独立隔离临时目录与独立 Mutex，不干扰正在使用的正式实例）：
 
 ```powershell
 .\dist\QuickInsert.exe --smoke-test
 ```
 
-在独立临时目录中启动窗体、托盘与动态图标初始化、真实安装与卸载 `WH_KEYBOARD_LL` 全局钩子、切换总开关与浮标状态、保存并重载配置，完成后自动清理临时目录并干净退出（退出码 `0` 表示全部通过）。
+自检会真实验证：单文件零外置 DLL 加载 WebView2、加载内嵌前端并完成 `ready` 握手、`WH_KEYBOARD_LL` 钩子安装、液态玻璃浮标渲染与主题切换、总开关与配置落盘重载，并在退出前自动清理临时目录（退出码 `0` 表示全部通过）。

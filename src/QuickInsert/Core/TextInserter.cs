@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -22,37 +23,63 @@ namespace QuickInsert.Core
 
     /// <summary>
     /// 异步 STA 文本插入引擎。
-    /// 支持剪贴板保护粘贴（默认，自动备份与延迟恢复原剪贴板）和 Unicode 直接键入两种模式，
-    /// 以及可选的「触发前先在鼠标当前位置左键点击聚焦」能力。
+    /// 严格 FIFO 单线程串行执行，支持：
+    /// 1. 事务式批处理剪贴板保护与连续粘贴读取冷却间隔（杜绝连续快录覆盖剪贴板）；
+    /// 2. 单次原子 SendInput Ctrl+V + 注入状态窗口标记（杜绝注入 Ctrl 撞车物理 A 触发全选替换）；
+    /// 3. 防双击/三击点击聚焦守卫（同窗口同坐标连续触发自动跳过重复单击）。
     /// </summary>
-    public sealed class TextInserter : IDisposable
+    public sealed class TextInserter : IDisposable, IInsertBackend
     {
         private static readonly UIntPtr InjectedTag = new UIntPtr(0x51494E53); // "QINS"
         private const int ClipboardRetryCount = 8;
         private const int ClipboardRetryIntervalMs = 15;
         private const int UnicodeBatchLimit = 64;
+        private const long InjectionGuardTailMs = 40;
 
         private readonly object _queueLock = new object();
-        private readonly Queue<InsertJob> _queue = new Queue<InsertJob>();
+        private readonly Queue<PasteJobItem> _queue = new Queue<PasteJobItem>();
         private readonly AutoResetEvent _wakeSignal = new AutoResetEvent(false);
+        private readonly InsertTransactionCoordinator _coordinator;
         private readonly Thread _workerThread;
+
         private volatile bool _stopping;
         private bool _disposed;
+        private int _activeInjectionCount;
+        private long _lastInjectionEndUtcMs;
 
         // 连续快录批次的剪贴板备份状态（仅在 STA 工作线程内访问）
-        private bool _hasPendingRestore;
         private bool _backupHadText;
         private string _backupText;
         private bool _backupHadFileDrop;
         private StringCollection _backupFileDrop;
         private bool _backupWasEmpty;
-        private string _lastInjectedClipboardText;
-        private DateTime _restoreDeadlineUtc;
 
         public event Action<string> ErrorOccurred;
 
+        /// <summary>
+        /// 指示当前是否正处于 SendInput 注入或其极短尾窗内，供 KeyboardHookManager 协同防护。
+        /// </summary>
+        public bool IsInjectingInput
+        {
+            get
+            {
+                if (Volatile.Read(ref _activeInjectionCount) > 0)
+                {
+                    return true;
+                }
+                long lastEnd = Interlocked.Read(ref _lastInjectionEndUtcMs);
+                if (lastEnd <= 0)
+                {
+                    return false;
+                }
+                long elapsed = GetCurrentUtcMs() - lastEnd;
+                return elapsed >= 0 && elapsed < InjectionGuardTailMs;
+            }
+        }
+
         public TextInserter()
         {
+            _coordinator = new InsertTransactionCoordinator(this, new ClickFocusGuard());
             _workerThread = new Thread(WorkerLoop);
             _workerThread.Name = "QuickInsert.TextInserter.STA";
             _workerThread.IsBackground = true;
@@ -60,17 +87,9 @@ namespace QuickInsert.Core
             _workerThread.Start();
         }
 
-        /// <summary>
-        /// 规范化文本换行符。
-        /// </summary>
         public static string NormalizeLineEndings(string text, bool useCrLf)
         {
-            if (string.IsNullOrEmpty(text))
-            {
-                return string.Empty;
-            }
-            string unified = text.Replace("\r\n", "\n").Replace("\r", "\n");
-            return useCrLf ? unified.Replace("\n", "\r\n") : unified;
+            return InsertTransactionCoordinator.NormalizeLineEndings(text, useCrLf);
         }
 
         public void Enqueue(InsertJob job)
@@ -80,9 +99,18 @@ namespace QuickInsert.Core
                 return;
             }
 
+            PasteJobItem item = new PasteJobItem
+            {
+                Text = job.Text,
+                Mode = job.Mode,
+                ClipboardRestoreDelayMs = job.ClipboardRestoreDelayMs,
+                ClickBeforeInsert = job.ClickBeforeInsert,
+                ClickFocusDelayMs = job.ClickFocusDelayMs
+            };
+
             lock (_queueLock)
             {
-                _queue.Enqueue(job);
+                _queue.Enqueue(item);
             }
             _wakeSignal.Set();
         }
@@ -91,7 +119,7 @@ namespace QuickInsert.Core
         {
             while (!_stopping)
             {
-                InsertJob nextJob = null;
+                PasteJobItem nextJob = null;
                 lock (_queueLock)
                 {
                     if (_queue.Count > 0)
@@ -104,7 +132,7 @@ namespace QuickInsert.Core
                 {
                     try
                     {
-                        ExecuteJob(nextJob);
+                        _coordinator.ExecuteJob(nextJob);
                     }
                     catch (Exception ex)
                     {
@@ -113,16 +141,16 @@ namespace QuickInsert.Core
                     continue;
                 }
 
-                if (_hasPendingRestore)
+                if (_coordinator.HasPendingRestore)
                 {
-                    int waitMs = (int)(_restoreDeadlineUtc - DateTime.UtcNow).TotalMilliseconds;
+                    int waitMs = _coordinator.GetRemainingRestoreWaitMs();
                     if (waitMs > 0)
                     {
                         _wakeSignal.WaitOne(waitMs);
                         continue;
                     }
 
-                    // 再次检查等待期间是否已有新任务到达；若有新任务，延后恢复避免竞态
+                    // 再次检查等待期间是否已有新任务到达；若有新任务，保持事务不恢复，直接继续连续插入
                     bool hasMore;
                     lock (_queueLock)
                     {
@@ -133,66 +161,81 @@ namespace QuickInsert.Core
                         continue;
                     }
 
-                    TryRestoreClipboardSnapshot();
+                    _coordinator.TryCompletePendingRestore();
                     continue;
                 }
 
                 _wakeSignal.WaitOne();
             }
 
-            if (_hasPendingRestore)
+            if (_coordinator.HasPendingRestore)
             {
-                TryRestoreClipboardSnapshot();
+                _coordinator.TryCompletePendingRestore();
             }
         }
 
-        private void ExecuteJob(InsertJob job)
+        private static long GetCurrentUtcMs()
         {
-            if (job.ClickBeforeInsert)
-            {
-                SendMouseLeftClick();
-                int focusWait = job.ClickFocusDelayMs > 0 ? job.ClickFocusDelayMs : AppConfig.DefaultClickFocusDelayMs;
-                Thread.Sleep(focusWait);
-            }
-
-            if (job.Mode == InsertMode.UnicodeTyping)
-            {
-                ExecuteUnicodeTyping(job.Text);
-            }
-            else
-            {
-                ExecuteClipboardPaste(job);
-            }
+            return DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
         }
 
-        private void ExecuteClipboardPaste(InsertJob job)
+        // ==================== IInsertBackend 实现 ====================
+
+        long IInsertBackend.GetNowUtcMs()
         {
-            string normalized = NormalizeLineEndings(job.Text, true);
-
-            // 若尚未有挂起的恢复快照，先备份用户当前剪贴板
-            if (!_hasPendingRestore)
-            {
-                CaptureClipboardSnapshot();
-            }
-
-            if (!TrySetClipboardTextWithRetry(normalized))
-            {
-                RaiseError("写入剪贴板失败（剪贴板正被其他程序占用）。");
-                return;
-            }
-
-            _lastInjectedClipboardText = normalized;
-            _hasPendingRestore = true;
-
-            SendCtrlV();
-
-            int delayMs = job.ClipboardRestoreDelayMs >= 30
-                ? job.ClipboardRestoreDelayMs
-                : AppConfig.DefaultClipboardRestoreDelayMs;
-            _restoreDeadlineUtc = DateTime.UtcNow.AddMilliseconds(delayMs);
+            return GetCurrentUtcMs();
         }
 
-        private void CaptureClipboardSnapshot()
+        void IInsertBackend.Sleep(int milliseconds)
+        {
+            if (milliseconds > 0)
+            {
+                Thread.Sleep(milliseconds);
+            }
+        }
+
+        CursorWindowContext IInsertBackend.GetCursorWindowContext()
+        {
+            NativeMethods.POINT pt;
+            if (!NativeMethods.GetCursorPos(out pt))
+            {
+                Point fallback = Cursor.Position;
+                pt.X = fallback.X;
+                pt.Y = fallback.Y;
+            }
+
+            IntPtr fg = NativeMethods.GetForegroundWindow();
+            uint dblTime = NativeMethods.GetDoubleClickTime();
+            int dx = NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDOUBLECLK);
+            int dy = NativeMethods.GetSystemMetrics(NativeMethods.SM_CYDOUBLECLK);
+
+            return new CursorWindowContext
+            {
+                CursorX = pt.X,
+                CursorY = pt.Y,
+                ForegroundHwnd = fg.ToInt64(),
+                DoubleClickTimeMs = dblTime > 0 ? (int)dblTime : 500,
+                DoubleClickDx = dx > 0 ? dx : 4,
+                DoubleClickDy = dy > 0 ? dy : 4
+            };
+        }
+
+        void IInsertBackend.SendMouseLeftClick()
+        {
+            NativeMethods.INPUT[] inputs = new NativeMethods.INPUT[2];
+
+            inputs[0].type = NativeMethods.INPUT_MOUSE;
+            inputs[0].U.mi.dwFlags = NativeMethods.MOUSEEVENTF_LEFTDOWN;
+            inputs[0].U.mi.dwExtraInfo = InjectedTag;
+
+            inputs[1].type = NativeMethods.INPUT_MOUSE;
+            inputs[1].U.mi.dwFlags = NativeMethods.MOUSEEVENTF_LEFTUP;
+            inputs[1].U.mi.dwExtraInfo = InjectedTag;
+
+            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+        }
+
+        void IInsertBackend.CaptureClipboardSnapshot()
         {
             _backupHadText = false;
             _backupText = null;
@@ -240,33 +283,59 @@ namespace QuickInsert.Core
             }
         }
 
-        private void TryRestoreClipboardSnapshot()
+        bool IInsertBackend.TrySetClipboardText(string text)
         {
-            string expectedText = _lastInjectedClipboardText;
+            for (int i = 0; i < ClipboardRetryCount; i++)
+            {
+                try
+                {
+                    Clipboard.SetText(text, TextDataFormat.UnicodeText);
+                    return true;
+                }
+                catch
+                {
+                    Thread.Sleep(ClipboardRetryIntervalMs);
+                }
+            }
+            return false;
+        }
+
+        bool IInsertBackend.TryGetClipboardText(out string text)
+        {
+            for (int i = 0; i < ClipboardRetryCount; i++)
+            {
+                try
+                {
+                    if (Clipboard.ContainsText(TextDataFormat.UnicodeText))
+                    {
+                        text = Clipboard.GetText(TextDataFormat.UnicodeText);
+                        return true;
+                    }
+                    text = null;
+                    return false;
+                }
+                catch
+                {
+                    Thread.Sleep(ClipboardRetryIntervalMs);
+                }
+            }
+            text = null;
+            return false;
+        }
+
+        void IInsertBackend.RestoreClipboardSnapshot()
+        {
             bool hadText = _backupHadText;
             string savedText = _backupText;
             bool hadFiles = _backupHadFileDrop;
             StringCollection savedFiles = _backupFileDrop;
             bool wasEmpty = _backupWasEmpty;
 
-            _hasPendingRestore = false;
-            _lastInjectedClipboardText = null;
             _backupHadText = false;
             _backupText = null;
             _backupHadFileDrop = false;
             _backupFileDrop = null;
             _backupWasEmpty = false;
-
-            // 仅在剪贴板仍是本次写入文本时才恢复，防止覆盖用户随后手动复制的内容
-            string currentText;
-            if (!TryGetClipboardTextWithRetry(out currentText))
-            {
-                return;
-            }
-            if (!string.Equals(currentText, expectedText, StringComparison.Ordinal))
-            {
-                return;
-            }
 
             for (int i = 0; i < ClipboardRetryCount; i++)
             {
@@ -300,63 +369,9 @@ namespace QuickInsert.Core
             }
         }
 
-        private static bool TrySetClipboardTextWithRetry(string text)
+        void IInsertBackend.SendCtrlV()
         {
-            for (int i = 0; i < ClipboardRetryCount; i++)
-            {
-                try
-                {
-                    Clipboard.SetText(text, TextDataFormat.UnicodeText);
-                    return true;
-                }
-                catch
-                {
-                    Thread.Sleep(ClipboardRetryIntervalMs);
-                }
-            }
-            return false;
-        }
-
-        private static bool TryGetClipboardTextWithRetry(out string text)
-        {
-            for (int i = 0; i < ClipboardRetryCount; i++)
-            {
-                try
-                {
-                    if (Clipboard.ContainsText(TextDataFormat.UnicodeText))
-                    {
-                        text = Clipboard.GetText(TextDataFormat.UnicodeText);
-                        return true;
-                    }
-                    text = null;
-                    return false;
-                }
-                catch
-                {
-                    Thread.Sleep(ClipboardRetryIntervalMs);
-                }
-            }
-            text = null;
-            return false;
-        }
-
-        private static void SendMouseLeftClick()
-        {
-            NativeMethods.INPUT[] inputs = new NativeMethods.INPUT[2];
-
-            inputs[0].type = NativeMethods.INPUT_MOUSE;
-            inputs[0].U.mi.dwFlags = NativeMethods.MOUSEEVENTF_LEFTDOWN;
-            inputs[0].U.mi.dwExtraInfo = InjectedTag;
-
-            inputs[1].type = NativeMethods.INPUT_MOUSE;
-            inputs[1].U.mi.dwFlags = NativeMethods.MOUSEEVENTF_LEFTUP;
-            inputs[1].U.mi.dwExtraInfo = InjectedTag;
-
-            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
-        }
-
-        private static void SendCtrlV()
-        {
+            // 合并 Ctrl Down + V Down + V Up + Ctrl Up 为单次原子 SendInput 数组调用（中间零 Sleep）
             NativeMethods.INPUT[] inputs = new NativeMethods.INPUT[4];
 
             inputs[0] = CreateVirtualKeyInput(NativeMethods.VK_CONTROL, false);
@@ -364,12 +379,20 @@ namespace QuickInsert.Core
             inputs[2] = CreateVirtualKeyInput(NativeMethods.VK_V, true);
             inputs[3] = CreateVirtualKeyInput(NativeMethods.VK_CONTROL, true);
 
-            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+            Interlocked.Increment(ref _activeInjectionCount);
+            try
+            {
+                NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _lastInjectionEndUtcMs, GetCurrentUtcMs());
+                Interlocked.Decrement(ref _activeInjectionCount);
+            }
         }
 
-        private static void ExecuteUnicodeTyping(string text)
+        void IInsertBackend.ExecuteUnicodeTyping(string normalized)
         {
-            string normalized = NormalizeLineEndings(text, false);
             if (string.IsNullOrEmpty(normalized))
             {
                 return;
@@ -396,7 +419,6 @@ namespace QuickInsert.Core
                 }
                 else if (char.IsHighSurrogate(ch) && i + 1 < length && char.IsLowSurrogate(normalized[i + 1]))
                 {
-                    // Emoji / 扩展平面字符代理对成对连续放入同一批 SendInput
                     char high = ch;
                     char low = normalized[i + 1];
                     batch.Add(CreateUnicodeInput(high, false));
@@ -425,10 +447,24 @@ namespace QuickInsert.Core
             }
         }
 
-        private static void FlushInputBatch(List<NativeMethods.INPUT> batch)
+        void IInsertBackend.OnError(string message)
+        {
+            RaiseError(message);
+        }
+
+        private void FlushInputBatch(List<NativeMethods.INPUT> batch)
         {
             NativeMethods.INPUT[] array = batch.ToArray();
-            NativeMethods.SendInput((uint)array.Length, array, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+            Interlocked.Increment(ref _activeInjectionCount);
+            try
+            {
+                NativeMethods.SendInput((uint)array.Length, array, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _lastInjectionEndUtcMs, GetCurrentUtcMs());
+                Interlocked.Decrement(ref _activeInjectionCount);
+            }
             batch.Clear();
         }
 
