@@ -2,6 +2,10 @@
 bin/
 obj/
 dist/
+ui/dist/
+ui/node_modules/
+node_modules/
+*.tsbuildinfo
 *.user
 *.suo
 *.cache

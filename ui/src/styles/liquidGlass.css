@@ -1,0 +1,524 @@
+/* ==========================================================================
+   QuickInsert · iOS 27 Liquid Glass Design System
+   浅色清透液态玻璃（默认） + 深邃暗夜液态玻璃双主题
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* 字体与光学排版 */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
+
+  /* 画布基底：冰蓝 / 淡紫 / 珍珠白液态极光 */
+  --canvas-bg: #eef3fa;
+  --aurora-1: radial-gradient(62% 58% at 10% 8%, rgba(125, 198, 255, 0.42) 0%, rgba(125, 198, 255, 0) 70%);
+  --aurora-2: radial-gradient(56% 52% at 90% 10%, rgba(186, 160, 255, 0.36) 0%, rgba(186, 160, 255, 0) 68%);
+  --aurora-3: radial-gradient(60% 56% at 52% 96%, rgba(145, 224, 212, 0.30) 0%, rgba(145, 224, 212, 0) 72%);
+  --aurora-4: linear-gradient(145deg, #f5f8fe 0%, #eaf1fa 48%, #f1eefb 100%);
+
+  /* 玻璃层级（一级浮岛 vs 二级控件 vs 凹槽输入） */
+  --glass-surface: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%);
+  --glass-surface-strong: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.68) 100%);
+  --glass-subtle: rgba(255, 255, 255, 0.46);
+  --glass-well: rgba(235, 242, 252, 0.68);
+  --glass-well-focus: rgba(255, 255, 255, 0.94);
+  --glass-control: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(244, 248, 255, 0.78) 100%);
+  --glass-control-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 250, 255, 0.90) 100%);
+  --glass-control-active: rgba(232, 240, 252, 0.92);
+
+  /* 折射描边与阴影 */
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-border-subtle: rgba(15, 35, 68, 0.08);
+  --glass-border-control: rgba(15, 35, 68, 0.11);
+  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --glass-highlight-inner: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(130, 165, 220, 0.12);
+  --glass-shadow: 0 14px 36px -12px rgba(30, 58, 108, 0.14), 0 2px 8px -2px rgba(30, 58, 108, 0.06);
+  --glass-shadow-sm: 0 4px 14px -4px rgba(24, 48, 92, 0.10), 0 1px 2px rgba(24, 48, 92, 0.05);
+  --glass-blur: blur(28px) saturate(185%);
+
+  /* 文字高对比 Vibrancy */
+  --text-primary: #10192b;
+  --text-secondary: #43516a;
+  --text-tertiary: #66758f;
+  --text-on-accent: #ffffff;
+
+  /* 品牌强调色与语义色 */
+  --accent: #007aff;
+  --accent-hover: #0066db;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --accent-ring: rgba(0, 122, 255, 0.28);
+
+  --emerald-bg: linear-gradient(135deg, #16c47f 0%, #099e66 100%);
+  --emerald-bg-hover: linear-gradient(135deg, #1ad189 0%, #0aae70 100%);
+  --emerald-shadow: 0 10px 26px -8px rgba(10, 168, 106, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --emerald-dot: #10b981;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
+  --emerald-text: #047857;
+
+  --amber-dot: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-text: #b45309;
+
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.10);
+  --danger-border: rgba(229, 72, 77, 0.24);
+
+  /* 立体键帽材质 */
+  --keycap-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 244, 254, 0.90) 100%);
+  --keycap-border: rgba(15, 35, 68, 0.12);
+  --keycap-shadow: 0 2px 0 rgba(16, 36, 72, 0.10), 0 6px 14px -4px rgba(24, 52, 98, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --keycap-active-bg: linear-gradient(180deg, #2b92ff 0%, #0070ec 100%);
+  --keycap-active-shadow: 0 2px 0 rgba(0, 74, 168, 0.35), 0 8px 18px -4px rgba(0, 122, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.52);
+
+  /* 分段控件 */
+  --segment-track: rgba(18, 38, 74, 0.065);
+  --segment-thumb: rgba(255, 255, 255, 0.94);
+  --segment-thumb-shadow: 0 3px 10px -2px rgba(20, 42, 82, 0.14), 0 1px 2px rgba(20, 42, 82, 0.08);
+
+  /* 列表选中态 */
+  --list-hover: rgba(255, 255, 255, 0.56);
+  --list-selected: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(237, 246, 255, 0.88) 100%);
+  --list-selected-border: rgba(0, 122, 255, 0.34);
+
+  /* 悬浮胶囊浮标 */
+  --float-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(242, 248, 255, 0.72) 100%);
+  --float-border: rgba(255, 255, 255, 0.86);
+  --float-shadow: 0 18px 42px -10px rgba(15, 36, 74, 0.24), 0 4px 12px -2px rgba(15, 36, 74, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+  /* 开关轨道 */
+  --switch-off: rgba(118, 134, 162, 0.28);
+  --switch-on: #10b981;
+  --switch-accent: #007aff;
+
+  /* 滚动条 */
+  --scroll-thumb: rgba(68, 92, 130, 0.22);
+  --scroll-thumb-hover: rgba(68, 92, 130, 0.38);
+
+  /* 模态遮罩 */
+  --scrim: rgba(15, 26, 48, 0.26);
+
+  /* 圆角与动画曲线 */
+  --radius-island: 22px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas-bg: #09101e;
+  --aurora-1: radial-gradient(62% 58% at 12% 10%, rgba(40, 132, 255, 0.26) 0%, rgba(40, 132, 255, 0) 70%);
+  --aurora-2: radial-gradient(56% 52% at 88% 12%, rgba(132, 92, 255, 0.24) 0%, rgba(132, 92, 255, 0) 68%);
+  --aurora-3: radial-gradient(58% 54% at 52% 96%, rgba(16, 185, 148, 0.18) 0%, rgba(16, 185, 148, 0) 72%);
+  --aurora-4: linear-gradient(145deg, #0b1324 0%, #09101f 50%, #101329 100%);
+
+  --glass-surface: linear-gradient(155deg, rgba(30, 42, 66, 0.68) 0%, rgba(18, 26, 44, 0.56) 100%);
+  --glass-surface-strong: linear-gradient(155deg, rgba(36, 50, 78, 0.80) 0%, rgba(22, 32, 54, 0.72) 100%);
+  --glass-subtle: rgba(255, 255, 255, 0.05);
+  --glass-well: rgba(9, 15, 28, 0.52);
+  --glass-well-focus: rgba(12, 20, 38, 0.78);
+  --glass-control: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --glass-control-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.10) 100%);
+  --glass-control-active: rgba(255, 255, 255, 0.05);
+
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --glass-border-control: rgba(255, 255, 255, 0.14);
+  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --glass-highlight-inner: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+  --glass-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.52), 0 2px 10px -2px rgba(0, 0, 0, 0.30);
+  --glass-shadow-sm: 0 4px 16px -4px rgba(0, 0, 0, 0.36);
+
+  --text-primary: #f2f6ff;
+  --text-secondary: #b4c2dc;
+  --text-tertiary: #7f91b2;
+  --text-on-accent: #ffffff;
+
+  --accent: #3b9eff;
+  --accent-hover: #58aeff;
+  --accent-soft: rgba(59, 158, 255, 0.18);
+  --accent-ring: rgba(59, 158, 255, 0.34);
+
+  --emerald-bg: linear-gradient(135deg, #16c47f 0%, #0b9661 100%);
+  --emerald-bg-hover: linear-gradient(135deg, #1cd48b 0%, #0ea86d 100%);
+  --emerald-shadow: 0 10px 28px -8px rgba(16, 185, 129, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  --emerald-dot: #22d396;
+  --emerald-soft: rgba(34, 211, 150, 0.16);
+  --emerald-text: #5eead4;
+
+  --amber-dot: #fbbf24;
+  --amber-soft: rgba(251, 191, 36, 0.16);
+  --amber-text: #fcd34d;
+
+  --danger: #ff6b72;
+  --danger-soft: rgba(255, 107, 114, 0.14);
+  --danger-border: rgba(255, 107, 114, 0.30);
+
+  --keycap-bg: linear-gradient(180deg, rgba(56, 74, 108, 0.78) 0%, rgba(30, 42, 68, 0.88) 100%);
+  --keycap-border: rgba(255, 255, 255, 0.16);
+  --keycap-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 6px 14px -4px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --keycap-active-bg: linear-gradient(180deg, #4ba7ff 0%, #1d7ef0 100%);
+  --keycap-active-shadow: 0 2px 0 rgba(0, 46, 112, 0.55), 0 8px 20px -4px rgba(59, 158, 255, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+
+  --segment-track: rgba(6, 12, 24, 0.46);
+  --segment-thumb: rgba(54, 72, 106, 0.92);
+  --segment-thumb-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+  --list-hover: rgba(255, 255, 255, 0.06);
+  --list-selected: linear-gradient(135deg, rgba(59, 158, 255, 0.20) 0%, rgba(42, 64, 104, 0.56) 100%);
+  --list-selected-border: rgba(88, 174, 255, 0.46);
+
+  --float-bg: linear-gradient(145deg, rgba(28, 40, 64, 0.84) 0%, rgba(16, 24, 42, 0.78) 100%);
+  --float-border: rgba(255, 255, 255, 0.20);
+  --float-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+
+  --switch-off: rgba(148, 163, 184, 0.26);
+  --switch-on: #16c47f;
+  --switch-accent: #3b9eff;
+
+  --scroll-thumb: rgba(180, 200, 236, 0.20);
+  --scroll-thumb-hover: rgba(180, 200, 236, 0.36);
+
+  --scrim: rgba(2, 6, 16, 0.56);
+}
+
+/* ==========================================================================
+   基础重置与全局视口
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--text-primary);
+  background-color: var(--canvas-bg);
+  background-image: var(--aurora-1), var(--aurora-2), var(--aurora-3), var(--aurora-4);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition: background-color 280ms var(--ease-fluid), color 220ms ease;
+  user-select: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+/* 精致细滚动条 */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+/* ==========================================================================
+   共享液态玻璃材质原语
+   ========================================================================== */
+
+.glass-island {
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-island);
+  box-shadow: var(--glass-shadow), var(--glass-highlight-inner);
+  transition:
+    background 260ms var(--ease-fluid),
+    border-color 260ms var(--ease-fluid),
+    box-shadow 260ms var(--ease-fluid);
+}
+
+.glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-control);
+  box-shadow: var(--glass-shadow-sm), var(--glass-highlight-top);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    transform 100ms ease-out,
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.glass-btn:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+  border-color: var(--accent-ring);
+}
+
+.glass-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--glass-control-active);
+}
+
+.glass-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glass-btn--accent {
+  background: linear-gradient(180deg, rgba(0, 122, 255, 0.14) 0%, rgba(0, 122, 255, 0.08) 100%);
+  border-color: rgba(0, 122, 255, 0.28);
+  color: var(--accent);
+}
+
+.glass-btn--accent:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(0, 122, 255, 0.20) 0%, rgba(0, 122, 255, 0.12) 100%);
+  border-color: rgba(0, 122, 255, 0.44);
+}
+
+.glass-btn--primary {
+  background: linear-gradient(135deg, #2893ff 0%, #0070ec 100%);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px rgba(0, 118, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.glass-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3ba0ff 0%, #0a7bf7 100%);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.glass-btn--danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.glass-btn--danger:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.17);
+  border-color: rgba(229, 72, 77, 0.42);
+}
+
+.glass-btn--icon {
+  width: 34px;
+  padding: 0;
+}
+
+/* 原生高精致玻璃下拉框 */
+.glass-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.glass-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 34px;
+  padding: 0 32px 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-control);
+  box-shadow: var(--glass-shadow-sm), var(--glass-highlight-top);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 32px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.glass-select:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+  border-color: var(--accent-ring);
+}
+
+.glass-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+.glass-select option {
+  background: var(--canvas-bg);
+  color: var(--text-primary);
+}
+
+.glass-select-chevron {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Apple 风格弹性开关 */
+.ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--switch-off);
+  padding: 3px;
+  flex-shrink: 0;
+  transition: background 220ms var(--ease-fluid), transform 100ms ease-out;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.ios-switch:active {
+  transform: scale(0.95);
+}
+
+.ios-switch--on {
+  background: var(--switch-on);
+}
+
+.ios-switch--accent.ios-switch--on {
+  background: var(--switch-accent);
+}
+
+.ios-switch__thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), 0 0.5px 1px rgba(0, 0, 0, 0.10);
+  transform: translateX(0);
+  transition: transform 240ms var(--ease-fluid);
+}
+
+.ios-switch--on .ios-switch__thumb {
+  transform: translateX(18px);
+}
+
+.ios-switch--sm {
+  width: 36px;
+  height: 22px;
+  padding: 2.5px;
+}
+
+.ios-switch--sm .ios-switch__thumb {
+  width: 17px;
+  height: 17px;
+}
+
+.ios-switch--sm.ios-switch--on .ios-switch__thumb {
+  transform: translateX(14px);
+}
+
+/* 等宽数字 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   无障碍偏好降级（遵循 Apple Design 第 14 节）
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme='light'] {
+    --glass-surface: #f7f9fd;
+    --glass-surface-strong: #ffffff;
+    --glass-blur: none;
+    --float-bg: #ffffff;
+  }
+
+  [data-theme='dark'] {
+    --glass-surface: #151f33;
+    --glass-surface-strong: #1c2942;
+    --glass-blur: none;
+    --float-bg: #1c2942;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='light'] {
+    --glass-border: rgba(16, 25, 43, 0.28);
+    --glass-border-control: rgba(16, 25, 43, 0.34);
+    --text-secondary: #25324a;
+  }
+
+  [data-theme='dark'] {
+    --glass-border: rgba(255, 255, 255, 0.32);
+    --glass-border-control: rgba(255, 255, 255, 0.36);
+  }
+}
