@@ -5,20 +5,44 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>QuickInsert</RootNamespace>
     <AssemblyName>QuickInsert</AssemblyName>
-    <LangVersion>5</LangVersion>
+    <LangVersion>7.3</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <WebView2LoaderPreference>Dynamic</WebView2LoaderPreference>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Xml" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\ui\dist\index.html" Condition="Exists('..\..\ui\dist\index.html')">
+      <LogicalName>QuickInsert.Resources.index.html</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.Core.dll" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''">
+      <LogicalName>QuickInsert.Resources.Microsoft.Web.WebView2.Core.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.WinForms.dll" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''">
+      <LogicalName>QuickInsert.Resources.Microsoft.Web.WebView2.WinForms.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''">
+      <LogicalName>QuickInsert.Resources.WebView2Loader.x64.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''">
+      <LogicalName>QuickInsert.Resources.WebView2Loader.x86.dll</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <Target Name="VerifyFrontendBundleExists" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('..\..\ui\dist\index.html')" Text="Missing frontend singlefile bundle at ui\dist\index.html. Run 'npm run build' in ui\ first." />
+  </Target>
 </Project>

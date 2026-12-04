@@ -1,5 +1,6 @@
 import {
   type AppConfig,
+  type GlassThemeMode,
   type PresetGroup,
   createBrowserPreviewSeedConfig,
   createDemoPreset,
@@ -199,6 +200,20 @@ class NativeBridge {
     }
   }
 
+  public async notifyReady(theme: GlassThemeMode): Promise<void> {
+    if (!this.webview) {
+      return
+    }
+    await this.invokeHost('ready', { theme })
+  }
+
+  public async setTheme(theme: GlassThemeMode): Promise<void> {
+    if (!this.webview) {
+      return
+    }
+    await this.invokeHost('setTheme', { theme })
+  }
+
   public async saveConfig(config: AppConfig): Promise<AppConfig> {
     const normalized = normalizeAppConfig(config)
     if (this.webview) {
@@ -282,13 +297,17 @@ class NativeBridge {
     })
   }
 
-  public async exportConfig(config: AppConfig): Promise<{ fileName: string; message: string }> {
+  public async exportConfig(config: AppConfig): Promise<{ cancelled?: boolean; fileName: string; message: string }> {
     const normalized = normalizeAppConfig(config)
     if (this.webview) {
-      const res = await this.invokeHost<{ fileName?: string; message?: string }>('config:export', {
-        config: normalized,
-      })
+      const res = await this.invokeHost<{ cancelled?: boolean; fileName?: string; message?: string }>(
+        'config:export',
+        {
+          config: normalized,
+        },
+      )
       return {
+        cancelled: Boolean(res?.cancelled),
         fileName: res?.fileName || 'quickinsert.config.json',
         message: res?.message || '配置已成功导出',
       }

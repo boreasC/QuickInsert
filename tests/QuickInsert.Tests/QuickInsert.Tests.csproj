@@ -20,5 +20,7 @@
     <Compile Include="..\..\src\QuickInsert\Models\AppConfig.cs" Link="Shared\AppConfig.cs" />
     <Compile Include="..\..\src\QuickInsert\Core\HookDecisionEngine.cs" Link="Shared\HookDecisionEngine.cs" />
     <Compile Include="..\..\src\QuickInsert\Core\ConfigManager.cs" Link="Shared\ConfigManager.cs" />
+    <Compile Include="..\..\src\QuickInsert\Core\WebBridge.cs" Link="Shared\WebBridge.cs" />
+    <Compile Include="..\..\src\QuickInsert\Core\EmbeddedRuntimeLoader.cs" Link="Shared\EmbeddedRuntimeLoader.cs" />
   </ItemGroup>
 </Project>

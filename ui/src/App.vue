@@ -91,13 +91,16 @@ function showToast(text: string, tone: 'info' | 'success' | 'danger' = 'info') {
   }, 2600)
 }
 
-function applyTheme(next: GlassThemeMode) {
+function applyTheme(next: GlassThemeMode, syncToHost = true) {
   theme.value = next
   document.documentElement.setAttribute('data-theme', next)
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, next)
   } catch {
     // ignore
+  }
+  if (syncToHost) {
+    void nativeBridge.setTheme(next).catch(() => {})
   }
 }
 
@@ -363,7 +366,9 @@ async function handleLaunchAtStartupChange(enabled: boolean) {
 async function handleExportConfig() {
   try {
     const res = await nativeBridge.exportConfig(config.value)
-    showToast(res.message, 'success')
+    if (!res.cancelled) {
+      showToast(res.message, 'success')
+    }
   } catch (err) {
     showToast(err instanceof Error ? err.message : '导出配置失败', 'danger')
   }
@@ -438,12 +443,12 @@ onMounted(async () => {
   try {
     const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
     if (savedTheme === 'dark' || savedTheme === 'light') {
-      applyTheme(savedTheme)
+      applyTheme(savedTheme, false)
     } else {
-      applyTheme('light')
+      applyTheme('light', false)
     }
   } catch {
-    applyTheme('light')
+    applyTheme('light', false)
   }
 
   try {
@@ -453,6 +458,7 @@ onMounted(async () => {
     isEditingPaused.value = init.isEditingPaused
     runtime.value = init.runtime
     lastSavedAt.value = formatClock(new Date())
+    await nativeBridge.notifyReady(theme.value)
   } catch (err) {
     showToast(err instanceof Error ? err.message : '加载初始配置失败', 'danger')
   }
@@ -558,8 +564,9 @@ onBeforeUnmount(() => {
       @open-config-folder="handleOpenConfigFolder"
     />
 
-    <!-- 右下角液态玻璃迷你浮标实时预览 -->
+    <!-- 右下角液态玻璃迷你浮标实时预览（WebView2 桌面宿主模式下由原生顶层浮标负责，避免双浮标重叠） -->
     <FloatingIndicator
+      v-if="runtime !== 'webview2'"
       :visible="fastInsertEnabled && config.showFloatingIndicator"
       :preset-name="activePreset.name"
       :toggle-hotkey="config.toggleHotkey"
